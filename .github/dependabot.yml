@@ -29,6 +29,15 @@ updates:
       default-days: 7
       semver-major-days: 14
     groups:
+      # Vitest and its plugins must always be the same version: @vitest/coverage-v8 5.x only
+      # installs next to vitest 5.x. Updated one at a time, `npm ci` fails with a peer
+      # dependency conflict. This group makes them move together, major updates included.
+      # A dependency goes into the first group it matches, so this must stay above the
+      # catch-all group below.
+      vitest:
+        patterns:
+          - vitest
+          - "@vitest/*"
       npm-minor-and-patch:
         update-types: [minor, patch]
 
