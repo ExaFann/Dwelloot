@@ -12,7 +12,7 @@ winner of the day opens a loot box.
 
 One minute, two phones. Alex is on the left and Blake is on the right.
 
-[![A one-minute duel on two phones. Alex logs a chore, Blake approves it, the score bar moves, and the winner of the day opens a loot box and spends the Coins.](docs/demo/dwelloot-duel.gif)](https://dwelloot.netlify.app)
+https://github.com/user-attachments/assets/23594fc4-07ab-4a19-922d-f1968873d4b6
 
 <sub>The picture at the top is a drawing. This video is the real app, with made-up data. It is made
 with code: Playwright plays both phones and Remotion edits the recording. Some waits are sped
@@ -226,7 +226,7 @@ changed files, because a full run takes hours. The steps are in
 API/        .NET 10 Web API: Controllers → Services → Entities, plus EF Core migrations
 Tests/      xUnit tests for the API
 client/     React app: src/features (one folder per feature), src/pages, src/api, src/app
-docs/       design decisions (adr/) and the demo clip (demo/)
+docs/       design decisions (adr/) and the README picture (demo/)
 specs/      the original v1 plan and one spec per task. History only: the code is the truth now
 .claude/    how I work with Claude Code: rules, agents, skills and hooks
 ```
