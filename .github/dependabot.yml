@@ -28,6 +28,13 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    # Major updates that cannot work yet. Each rule names what it is waiting for.
+    # Delete a rule once that is true, and Dependabot will propose the update again.
+    ignore:
+      # TypeScript 7: typescript-eslint only supports TypeScript below 6.1, so `npm ci`
+      # fails with a peer dependency conflict. Remove when typescript-eslint supports 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       # Vitest and its plugins must always be the same version: @vitest/coverage-v8 5.x only
       # installs next to vitest 5.x. Updated one at a time, `npm ci` fails with a peer
@@ -54,6 +61,11 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    ignore:
+      # Microsoft.OpenApi 3: the OpenAPI source generator in ASP.NET Core 10 emits code
+      # that only compiles against 2.x. Remove when the API moves to .NET 11.
+      - dependency-name: Microsoft.OpenApi
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
