@@ -3,9 +3,6 @@
 #
 # Two independent jobs, one per half of the monorepo, so a frontend failure does not hide
 # a backend one and both run in parallel.
-#
-# Runs on Linux on purpose. The backend's daylight-saving tests (PeriodCalculatorTests)
-# are written against IANA tzdata, which Linux ships and Windows does not.
 
 name: CI
 

@@ -203,6 +203,12 @@ public class PeriodCalculatorTests
     /// ambiguous, so a future tzdata change that moves Cuba's transition fails loudly rather than
     /// quietly making the test vacuous.
     /// </para>
+    /// <para>
+    /// That is exactly what happened: the fall-back fixtures used to be 1 November 2026, and later time
+    /// zone data (Windows and Linux alike) has no Cuban fall-back in 2026 at all, so the premise checks
+    /// failed. They now use 2 November 2025. Prefer a transition that is already in the past: time zone
+    /// data for past dates is settled, while rules for future dates can still change.
+    /// </para>
     /// </remarks>
     private static readonly TimeZoneInfo Havana = TimeZoneInfo.FindSystemTimeZoneById("America/Havana");
 
@@ -226,16 +232,16 @@ public class PeriodCalculatorTests
     [Fact]
     public void A_day_whose_local_midnight_is_repeated_by_a_fall_back_does_not_overlap_its_neighbour()
     {
-        var midnight = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var midnight = new DateTime(2025, 11, 2, 0, 0, 0, DateTimeKind.Unspecified);
         Assert.True(Havana.IsAmbiguousTime(midnight), "fixture premise: this local midnight must occur twice");
 
         var calculator = new PeriodCalculator(Havana);
         var previous = calculator.PeriodContaining(
             CompetitionPeriodType.Daily,
-            new DateTime(2026, 10, 31, 18, 0, 0, DateTimeKind.Utc));
+            new DateTime(2025, 11, 1, 18, 0, 0, DateTimeKind.Utc));
         var ambiguous = calculator.PeriodContaining(
             CompetitionPeriodType.Daily,
-            new DateTime(2026, 11, 1, 18, 0, 0, DateTimeKind.Utc));
+            new DateTime(2025, 11, 2, 18, 0, 0, DateTimeKind.Utc));
 
         // The earlier offset is taken, so the boundary is a single instant and the two days meet exactly
         // rather than overlapping - the property periods are half-open [start, end) to guarantee.
@@ -249,7 +255,7 @@ public class PeriodCalculatorTests
         // The property that actually matters: no instant belongs to two periods, and none to zero.
         var calculator = new PeriodCalculator(Havana);
 
-        foreach (var start in new[] { new DateTime(2026, 3, 5), new DateTime(2026, 10, 29) })
+        foreach (var start in new[] { new DateTime(2026, 3, 5), new DateTime(2025, 10, 30) })
         {
             var periods = Enumerable.Range(0, 6)
                 .Select(offset => calculator.PeriodContaining(
@@ -288,7 +294,7 @@ public class PeriodCalculatorTests
         // Sampled every 20 minutes across both Cuban transitions, at all three period types.
         var calculator = new PeriodCalculator(Havana);
 
-        foreach (var day in new[] { new DateTime(2026, 3, 8), new DateTime(2026, 11, 1) })
+        foreach (var day in new[] { new DateTime(2026, 3, 8), new DateTime(2025, 11, 2) })
         {
             for (var minutes = 0; minutes < 48 * 60; minutes += 20)
             {
@@ -316,14 +322,14 @@ public class PeriodCalculatorTests
     {
         // Which side of the boundary the extra hour lands on. Taking the earlier instant for an
         // ambiguous midnight puts it inside the new day, so a chore logged during the repeated hour
-        // counts toward 1 November rather than 31 October. Pinned because both choices are contiguous
+        // counts toward 2 November rather than 1 November. Pinned because both choices are contiguous
         // and only this says which one was made.
         var calculator = new PeriodCalculator(Havana);
 
         var fallBackDay = calculator.PeriodContaining(
-            CompetitionPeriodType.Daily, new DateTime(2026, 11, 1, 18, 0, 0, DateTimeKind.Utc));
+            CompetitionPeriodType.Daily, new DateTime(2025, 11, 2, 18, 0, 0, DateTimeKind.Utc));
         var dayBefore = calculator.PeriodContaining(
-            CompetitionPeriodType.Daily, new DateTime(2026, 10, 31, 18, 0, 0, DateTimeKind.Utc));
+            CompetitionPeriodType.Daily, new DateTime(2025, 11, 1, 18, 0, 0, DateTimeKind.Utc));
 
         Assert.Equal(25, (fallBackDay.EndUtc - fallBackDay.StartUtc).TotalHours);
         Assert.Equal(24, (dayBefore.EndUtc - dayBefore.StartUtc).TotalHours);
