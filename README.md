@@ -1,15 +1,22 @@
 # Dwelloot
 
-**Chores, but make it a duel.** A chore game for two people who share a home. You log a chore,
-your partner approves it, and the winner of the day opens a loot box.
+[![Dwelloot: chores, but make it a duel. An animated score card. Alex and Blake log chores, the bar moves between them, and Blake wins the day and opens a loot box.](docs/demo/dwelloot-hero.svg)](https://dwelloot.netlify.app)
+
+A chore game for two people who share a home. You log a chore, your partner approves it, and the
+winner of the day opens a loot box.
 
 **[Try it live](https://dwelloot.netlify.app)** ·
 [API docs](https://dwelloot-api-exa.azurewebsites.net/scalar)
 
+## See a real duel
+
+One minute, two phones. Alex is on the left and Blake is on the right.
+
 [![A one-minute duel on two phones. Alex logs a chore, Blake approves it, the score bar moves, and the winner of the day opens a loot box and spends the Coins.](docs/demo/dwelloot-duel.gif)](https://dwelloot.netlify.app)
 
-<sub>Real app, made-up data. The video is made with code: Playwright plays both phones and Remotion
-edits the recording. Some waits are sped up.</sub>
+<sub>The picture at the top is a drawing. This video is the real app, with made-up data. It is made
+with code: Playwright plays both phones and Remotion edits the recording. Some waits are sped
+up.</sub>
 
 ## Why I built it
 
