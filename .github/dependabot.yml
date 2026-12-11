@@ -1,0 +1,62 @@
+# Dependabot: opens pull requests when a dependency has a newer version or a known
+# vulnerability. Every one of those pull requests runs .github/workflows/ci.yml, so an
+# update is only merged after lint, tests and build pass.
+#
+# Nothing here merges automatically. A person reviews and merges every pull request.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem per week to keep
+# the noise down. Major updates stay as separate pull requests because they can break things
+# and deserve their own review.
+#
+# Cooldown (supply-chain safety): a brand-new release is not proposed until it has been public
+# for a while. A poisoned release is usually reported and pulled within days, so waiting lets
+# the community find it first. CI cannot catch this on its own: malicious code can pass every
+# test. Cooldown only delays version updates. Security updates (fixes for known
+# vulnerabilities) are never delayed.
+
+version: 2
+
+updates:
+  # Frontend (client/package.json + package-lock.json)
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Pacific/Auckland
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Backend (API/Dwelloot.csproj and Tests/Dwelloot.Tests.csproj)
+  - package-ecosystem: nuget
+    directories:
+      - /API
+      - /Tests
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Pacific/Auckland
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The actions used by the CI workflow itself (actions/checkout and friends).
+  # This ecosystem supports only `default-days`, not the per-semver keys.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Pacific/Auckland
+    cooldown:
+      default-days: 7
