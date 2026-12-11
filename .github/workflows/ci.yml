@@ -1,0 +1,65 @@
+# Continuous integration: every pull request and every push to main must pass the same
+# checks a developer runs locally (see README → Tests).
+#
+# Two independent jobs, one per half of the monorepo, so a frontend failure does not hide
+# a backend one and both run in parallel.
+#
+# Runs on Linux on purpose. The backend's daylight-saving tests (PeriodCalculatorTests)
+# are written against IANA tzdata, which Linux ships and Windows does not.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch makes the older run pointless, so cancel it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: these jobs only read the code.
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Client (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+
+      # Node 22 matches netlify.toml, so CI builds with the version production builds with.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      # `npm ci` installs exactly what package-lock.json says and fails if the two disagree.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # Type-checks (tsc -b) and bundles. VITE_API_BASE_URL is deliberately unset: the build
+      # only warns about it, and CI checks that the app compiles, not that it is deployable.
+      - run: npm run build
+
+  api:
+    name: API (build, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore Dwelloot.slnx
+      - run: dotnet build Dwelloot.slnx --configuration Release --no-restore
+      # The tests use the EF Core in-memory provider, so no database service is needed.
+      - run: dotnet test Dwelloot.slnx --configuration Release --no-build
