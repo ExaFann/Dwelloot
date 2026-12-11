@@ -1,0 +1,52 @@
+# Auto-merge for low-risk Dependabot pull requests.
+#
+# What it does: when Dependabot opens or updates a pull request, this turns on GitHub's
+# auto-merge for it, but only if the biggest change in it is a minor or patch update.
+# GitHub then merges the pull request by itself once the required CI checks pass.
+#
+# What it does NOT do:
+#   - It never merges a major update. Those stay open for a person to review.
+#   - It never merges a failing pull request. Branch protection on main requires both CI
+#     jobs to pass, and auto-merge waits for that.
+#   - It never touches a pull request opened by anyone other than Dependabot.
+#
+# The trade-off, stated plainly: an auto-merged update reaches main without a person reading
+# it. The remaining guards are the cooldown in dependabot.yml (new releases wait 7 days) and
+# CI. Tighten the `if` below to patch-only for a more careful setup.
+#
+# This is GitHub's documented pattern:
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions
+
+name: Dependabot auto-merge
+
+on: pull_request
+
+# Write access is needed to turn on auto-merge. No code from the pull request is checked out
+# or run in this workflow, so the write token is never exposed to dependency code.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    name: Enable auto-merge (minor and patch only)
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    steps:
+      # Official Dependabot action. It also checks that the commits really come from
+      # Dependabot and fails if someone else pushed to the branch.
+      # Pinned to a commit because this job holds a write token.
+      - name: Read Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # `update-type` is the HIGHEST semver change in the pull request, so a grouped pull
+      # request that contains even one major update is left alone.
+      - name: Enable auto-merge
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
