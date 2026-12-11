@@ -105,8 +105,11 @@ describe('the collector sits bottom-centre', () => {
     const geometry = badgeWallGeometry(130)
     const expected = geometry.cellAt(3, 1)
 
-    expect(collector.style.left).toBe(`${expected.left}px`)
-    expect(collector.style.top).toBe(`${expected.top}px`)
+    // Compared as numbers, to a hundredth of a pixel. jsdom 31 rounds pixel values when it
+    // serialises a style (103.1875px reads back as 103.188px), as browsers do, so an exact string
+    // match tests the rounding, not the position. Cells are tens of pixels apart.
+    expect(parseFloat(collector.style.left)).toBeCloseTo(expected.left, 2)
+    expect(parseFloat(collector.style.top)).toBeCloseTo(expected.top, 2)
   })
 
   it('flanks it with 10 and 11', async () => {
@@ -117,8 +120,8 @@ describe('the collector sits bottom-centre', () => {
     const eleven = await screen.findByRole('button', { name: /badge 11/i })
     const geometry = badgeWallGeometry(130)
 
-    expect(ten.style.left).toBe(`${geometry.cellAt(3, 0).left}px`)
-    expect(eleven.style.left).toBe(`${geometry.cellAt(3, 2).left}px`)
+    expect(parseFloat(ten.style.left)).toBeCloseTo(geometry.cellAt(3, 0).left, 2)
+    expect(parseFloat(eleven.style.left)).toBeCloseTo(geometry.cellAt(3, 2).left, 2)
   })
 })
 
