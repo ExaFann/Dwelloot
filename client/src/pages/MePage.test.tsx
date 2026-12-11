@@ -274,8 +274,9 @@ describe('the badge wall', () => {
     const first = await screen.findByRole('button', { name: 'First chore, unlocked' })
     const geometry = badgeWallGeometry(130)
     // CELL_ORDER puts id 1 at row 0, column 0.
-    expect(first.style.left).toBe(`${geometry.cellAt(0, 0).left}px`)
-    expect(first.style.top).toBe(`${geometry.cellAt(0, 0).top}px`)
+    // Numbers, not strings: jsdom 31 rounds serialised pixel values (see BadgeWall.test.tsx).
+    expect(parseFloat(first.style.left)).toBeCloseTo(geometry.cellAt(0, 0).left, 2)
+    expect(parseFloat(first.style.top)).toBeCloseTo(geometry.cellAt(0, 0).top, 2)
   })
 })
 
