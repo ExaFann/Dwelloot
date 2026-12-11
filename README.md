@@ -48,8 +48,10 @@ over, and I keep building it as my own project.
 | Checks   | xUnit, Vitest, Stryker mutation testing, GitHub Actions CI            | GitHub            |
 
 ```mermaid
-flowchart LR
-    subgraph B["Two browsers, one per player"]
+flowchart TB
+    N["Netlify<br/>static files"]
+
+    subgraph B["Browser, one per player"]
         UI["React pages"]
         Q["RTK Query cache"]
         UI <--> Q
@@ -61,9 +63,11 @@ flowchart LR
         C --> S
     end
 
-    N["Netlify<br/>static files"] -. "serves the app" .-> UI
+    D[("PostgreSQL")]
+
+    N -. "serves the app" .-> UI
     Q -- "HTTPS with a JWT<br/>asks again every 20 s" --> C
-    S -- "EF Core" --> D[("PostgreSQL")]
+    S -- "EF Core" --> D
 ```
 
 The client keeps no server data of its own. Every screen reads from the RTK Query cache, and the
