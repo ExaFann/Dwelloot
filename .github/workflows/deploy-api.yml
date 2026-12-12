@@ -60,8 +60,10 @@ jobs:
       - name: Test
         run: dotnet test Dwelloot.slnx --configuration Release
 
+      # SourceRevisionId stamps the commit into the build, so /health can report which version
+      # is running. The SDK reads it from Git by itself; passing it here makes that certain.
       - name: Publish
-        run: dotnet publish API --configuration Release --output "$RUNNER_TEMP/publish"
+        run: dotnet publish API --configuration Release --output "$RUNNER_TEMP/publish" -p:SourceRevisionId="$GITHUB_SHA"
 
       # The two Azure actions are pinned to a commit because this job can change production.
       # Dependabot keeps the pins up to date.
@@ -79,18 +81,23 @@ jobs:
           resource-group-name: ${{ env.RESOURCE_GROUP }}
           package: ${{ runner.temp }}/publish
 
-      # The app restarts after a deploy and applies database migrations on startup, so the
-      # first answers can be slow or 503. Ask for up to about five minutes, then fail.
+      # Wait until the NEW build answers. For about a minute after a deploy the old process still
+      # answers, and it would pass a check that only looks at the status code. So this also
+      # reads the commit in the body and waits until it is the commit that was just deployed.
       # /health answers 200 only when the app is up and can reach the database.
-      - name: Check /health
+      # The app applies database migrations on startup, so the first answers can be slow or
+      # 503. Ask for up to about five minutes, then fail.
+      - name: Check that /health reports this commit
         run: |
-          for attempt in $(seq 1 20); do
-            status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$HEALTH_URL" || true)
-            echo "Attempt $attempt: HTTP $status"
-            if [ "$status" = "200" ]; then
+          expected="\"commit\":\"$GITHUB_SHA\""
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' --max-time 20 "$HEALTH_URL" || true)
+            body=$(head --bytes 200 "$RUNNER_TEMP/health.json" 2>/dev/null || true)
+            echo "Attempt $attempt: HTTP $status $body"
+            if [ "$status" = "200" ] && grep --quiet --fixed-strings "$expected" "$RUNNER_TEMP/health.json"; then
               exit 0
             fi
             sleep 10
           done
-          echo "::error::$HEALTH_URL did not answer 200 after the deploy."
+          echo "::error::$HEALTH_URL did not answer 200 with commit $GITHUB_SHA after the deploy."
           exit 1

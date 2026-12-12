@@ -219,7 +219,7 @@ npm --prefix client test
 npm --prefix client run build
 ```
 
-698 backend tests and 1,073 frontend tests, all passing (counted on 2026-12-12). GitHub Actions
+710 backend tests and 1,073 frontend tests, all passing (counted on 2026-12-12). GitHub Actions
 runs the same checks on every pull request.
 
 Mutation testing answers a different question: would the tests catch a bug? It only runs on
@@ -235,9 +235,10 @@ Merging a pull request into `main` is the release. There is no deploy command to
 | API    | GitHub Actions, [`deploy-api.yml`](.github/workflows/deploy-api.yml) | `main` changes under `API/` |
 | Client | Netlify, which builds the `main` branch                              | `main` changes              |
 
-The API workflow runs the tests, deploys to Azure App Service, then calls `/health` and fails if the
-answer is not 200. It signs in to Azure with OIDC, so the repo holds no Azure password. The reasons
-are in [`docs/adr/0003`](docs/adr/0003-api-deploy-with-oidc.md).
+The API workflow runs the tests and deploys to Azure App Service. Then it waits until `/health`
+answers 200 and names the commit it just deployed, so a green run means the new version is live. It
+signs in to Azure with OIDC, so the repo holds no Azure password. The reasons are in
+[`docs/adr/0003`](docs/adr/0003-api-deploy-with-oidc.md).
 
 ## Project layout
 
