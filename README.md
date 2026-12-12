@@ -226,6 +226,19 @@ Mutation testing answers a different question: would the tests catch a bug? It o
 changed files, because a full run takes hours. The steps are in
 [`.claude/skills/mutation-check/SKILL.md`](.claude/skills/mutation-check/SKILL.md).
 
+## Releases
+
+Merging a pull request into `main` is the release. There is no deploy command to remember.
+
+| Part   | What deploys it                                                      | When                        |
+| ------ | -------------------------------------------------------------------- | --------------------------- |
+| API    | GitHub Actions, [`deploy-api.yml`](.github/workflows/deploy-api.yml) | `main` changes under `API/` |
+| Client | Netlify, which builds the `main` branch                              | `main` changes              |
+
+The API workflow runs the tests, deploys to Azure App Service, then calls `/health` and fails if the
+answer is not 200. It signs in to Azure with OIDC, so the repo holds no Azure password. The reasons
+are in [`docs/adr/0003`](docs/adr/0003-api-deploy-with-oidc.md).
+
 ## Project layout
 
 ```
