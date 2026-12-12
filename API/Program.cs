@@ -282,9 +282,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Anonymous and detail-free: 200 or 503 and nothing else. An unauthenticated endpoint should not
-// describe why the database is unhappy.
-app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = (context, _) => Task.CompletedTask });
+// Anonymous: 200 or 503, and a body that only names the commit of this build. An unauthenticated
+// endpoint should not describe why the database is unhappy, so the health report is not written.
+// The deploy workflow reads the commit to know that the new build is the one answering.
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = (context, _) => BuildInfo.WriteHealthBodyAsync(context, BuildInfo.Commit),
+});
 
 // Applied here rather than by a release command, because several free tiers do not have one and a first
 // deploy would otherwise connect fine and then fail every query. Off in Development, where migrations
