@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import {
   ApproveIcon,
@@ -16,7 +17,9 @@ import { TugBar } from '../features/competition/TugBar'
 import { tugShares } from '../features/competition/standing'
 import { ChoreCredit, ChoreStatusDot, ChoreTitle } from '../features/activity/choreStatusDisplay'
 import type { ActivityLogStatus } from '../features/activity/activityApi'
+import { leadOf, useChangePulse } from '../app/useChangePulse'
 import { useRevealOnScroll } from '../app/useRevealOnScroll'
+import { DUEL_EVENTS, duelAt, duelVerdict, type DuelState } from './landingDuel'
 
 /**
  * The landing page — task [82], roadmap item [J].
@@ -342,16 +345,15 @@ export function LandingPage() {
           </div>
         </div>
         {/*
-         * The footer is the project line and one link — [91]. No contact page and no form, owner's
-         * call: a form needs somewhere for the message to go, and there is nowhere.
+         * The footer is one link. No contact page and no form, owner's call: a form needs somewhere
+         * for the message to go, and there is nowhere.
          *
          * The repository link opens in a new tab. Of the two annoyances available — a stranger
          * losing the landing page mid-read, or a link behaving unexpectedly — the first is the
          * worse one, and "source code opens elsewhere" is the convention nobody is surprised by.
          */}
         <footer className="py-8 text-center text-xs text-muted">
-          <p>Dwelloot — an MSA 2026 Phase 2 project.</p>
-          <p className="mt-2">
+          <p>
             <a
               href="https://github.com/ExaFann/Dwelloot"
               target="_blank"
@@ -403,92 +405,164 @@ function Band({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The hero image is the head-to-head card's *look*, built from literals.
+ * The hero image is the head-to-head card's *look*, built from fixtures — and it plays.
  *
  * Not the real `HeadToHeadCard`: that component owns five queries and a Redux store, and the whole
  * point of this page is to need neither. Duplicating the classes is accepted knowingly — this is a
  * poster of the app, and a poster that drifted slightly from the product is a smaller failure than
  * a front door that cannot render without a session.
+ *
+ * **Why it moves** (owner's call). A still card shows what the product looks like; it cannot show
+ * the one thing that makes it a game, which is the score answering every chore. So the poster plays
+ * a short scripted duel on a loop: a chore is logged, the other player approves it, the bar moves,
+ * the lead changes hands. The script is `landingDuel.ts`; this component only keeps time.
+ *
+ * Every other animation in the app is one-shot, answering "did that just work?". This is the one
+ * deliberate loop, and it is allowed because nothing on the card is a control. The motion itself is
+ * the app's own: `row-enter`, `value-pulse` and the bolt's `lead-flip`, the same classes the
+ * dashboard uses when a real partner does something.
  */
 function HeroDuelCard() {
+  const { loop, duel } = useDuelLoop()
+
   return (
     <div aria-hidden="true" className="w-full max-w-sm shrink-0 lg:max-w-md">
-      {/* `shadow-hard-lg` — [84]: the poster is the page's one product shot and was lying flat. */}
+      {/* `shadow-hard-lg`: the poster is the page's one product shot and was lying flat. */}
       <div className="rounded-base border-[3px] border-ink bg-card p-5 shadow-hard-lg">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-xl">Head-to-head</h2>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 items-start gap-4">
-          <div>
-            <span className="flex items-center gap-2">
-              <Avatar userId={1} name="Alex" role="self" avatarKey="star" />
-              <span className="font-display text-sm font-bold">Alex</span>
-            </span>
-            {/*
-             * Three rows against the other column's four, and left unequal on purpose ([89]). Two
-             * people do not do the same number of chores, and squaring the columns off with a
-             * filler row would make the poster less convincing rather than tidier.
-             */}
-            <ul className="mt-3 flex flex-col gap-1.5 text-xs">
-              <MockChore title="Fed the cat" status="Pending" points={5} />
-              <MockChore title="Cooked dinner" status="Approved" points={20} />
-              <MockChore title="Bins out" status="Approved" points={10} />
-            </ul>
-          </div>
-          <div className="text-right">
-            <span className="flex flex-row-reverse items-center gap-2">
-              <Avatar userId={2} name="Blake" role="opponent" avatarKey="cactus" />
-              <span className="font-display text-sm font-bold">Blake</span>
-            </span>
-            {/*
-             * The rejected row is the only place the front door shows a chore being turned down,
-             * and it is doing real work: the approval band above sells "your partner signs off",
-             * and a strike-through is the proof that signing off is a decision rather than a
-             * formality. It carries no figure, same as pending — that rule is `ChoreCredit`'s.
-             */}
-            <ul className="mt-3 flex flex-col gap-1.5 text-xs">
-              <MockChore title="Watered plants" status="Pending" points={5} mirrored />
-              <MockChore title="Vacuumed" status="Approved" points={15} mirrored />
-              <MockChore title="Made the bed" status="Rejected" points={5} mirrored />
-              <MockChore title="Washed up" status="Approved" points={10} mirrored />
-            </ul>
-          </div>
-        </div>
-
         {/*
-         * One rung, not the ladder ([89], owner's call).
-         *
-         * The ladder's thin-to-thick ordering encoded *zooming out* — day thinnest, month thickest.
-         * With a single rung there is no ordering left for thickness to encode, so it takes the
-         * heaviest treatment instead: this is now the card's only product shot and it carries the
-         * verdict, and `MockPeriod` promotes the score to `text-2xl` whenever a verdict is present.
-         * A `h-4` bar under a `text-2xl` score reads as an accident rather than a decision.
+         * Keyed by the loop, so going back to the first frame is a fresh mount. Without it the
+         * restart would read as an event in the duel: both scores would pulse and the bar would
+         * slide backwards. `page-in` only on a replay; the first paint is left exactly as it was.
          */}
-        <div className="mt-5">
-          <MockPeriod
-            label="Today"
-            mine={25}
-            theirs={15}
-            bar="h-10 border-[3px]"
-            bolt="size-7"
-            verdict="Alex is ahead by 10."
-          />
-          {/*
-           * Static text, and deliberately not a control. The card is `aria-hidden` and nothing in
-           * it is clickable, so a scroller, dots or a chevron here would be an affordance the
-           * poster cannot honour — a stranger who tries to swipe a picture and gets nothing has
-           * learnt something false about the product. The sentence describes the real app; the
-           * poster does not impersonate it.
-           */}
-          <p className="mt-2 font-display text-xs font-semibold text-muted">
-            Week and month too — swipe on your phone.
-          </p>
-        </div>
+        <DuelBoard key={loop} duel={duel} className={loop > 0 ? 'page-in' : ''} />
       </div>
     </div>
   )
 }
+
+/** How long each frame of the hero's duel stays up. Slow enough to read a row before the next. */
+const OPENING_HOLD_MS = 2600
+const STEP_MS = 1700
+const CLOSING_HOLD_MS = 3200
+
+/**
+ * Steps through `DUEL_EVENTS`, then starts again.
+ *
+ * Under `prefers-reduced-motion` no timer is ever set: the card stays on its first frame, which is
+ * the still poster this page had before. The check runs in the effect, not during render, so the
+ * first paint is the same with or without the preference.
+ */
+function useDuelLoop(): { loop: number; duel: DuelState } {
+  const [{ loop, step }, setPosition] = useState({ loop: 0, step: 0 })
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return
+
+    const atEnd = step === DUEL_EVENTS.length
+    const delay = step === 0 ? OPENING_HOLD_MS : atEnd ? CLOSING_HOLD_MS : STEP_MS
+    const timer = setTimeout(
+      () =>
+        setPosition((position) =>
+          position.step === DUEL_EVENTS.length
+            ? { loop: position.loop + 1, step: 0 }
+            : { loop: position.loop, step: position.step + 1 },
+        ),
+      delay,
+    )
+    return () => clearTimeout(timer)
+  }, [loop, step])
+
+  return { loop, duel: duelAt(step) }
+}
+
+/** Guarded like `themeMode`'s query: `matchMedia` does not exist in every environment. */
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function DuelBoard({ duel, className }: { duel: DuelState; className: string }) {
+  return (
+    <div className={className}>
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-xl">Head-to-head</h2>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 items-start gap-4">
+        <div>
+          <span className="flex items-center gap-2">
+            <Avatar userId={1} name="Alex" role="self" avatarKey="star" />
+            <span className="font-display text-sm font-bold">Alex</span>
+          </span>
+          {/*
+           * The two columns open with three rows against four, and that is left unequal on purpose.
+           * Two people do not do the same number of chores, and squaring the columns off with a
+           * filler row would make the poster less convincing rather than tidier.
+           */}
+          <ul className={CHORE_LIST}>
+            {duel.alex.chores.map((chore) => (
+              <MockChore key={chore.id} {...chore} />
+            ))}
+          </ul>
+        </div>
+        <div className="text-right">
+          <span className="flex flex-row-reverse items-center gap-2">
+            <Avatar userId={2} name="Blake" role="opponent" avatarKey="cactus" />
+            <span className="font-display text-sm font-bold">Blake</span>
+          </span>
+          {/*
+           * The rejected row is the only place the front door shows a chore being turned down, and
+           * it is doing real work: the approval band below sells "your partner signs off", and a
+           * strike-through is the proof that signing off is a decision rather than a formality. It
+           * carries no figure, same as pending — that rule is `ChoreCredit`'s.
+           */}
+          <ul className={CHORE_LIST}>
+            {duel.blake.chores.map((chore) => (
+              <MockChore key={chore.id} {...chore} mirrored />
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/*
+       * One rung, not the ladder (owner's call).
+       *
+       * The ladder's thin-to-thick ordering encoded *zooming out* — day thinnest, month thickest.
+       * With a single rung there is no ordering left for thickness to encode, so it takes the
+       * heaviest treatment instead: this is the card's only product shot and it carries the
+       * verdict, and `MockPeriod` promotes the score to `text-2xl` whenever a verdict is present.
+       * A `h-4` bar under a `text-2xl` score reads as an accident rather than a decision.
+       */}
+      <div className="mt-5">
+        <MockPeriod
+          label="Today"
+          mine={duel.alex.score}
+          theirs={duel.blake.score}
+          bar="h-10 border-[3px]"
+          bolt="size-7"
+          verdict={duelVerdict(duel)}
+        />
+        {/*
+         * Static text, and deliberately not a control. The card is `aria-hidden` and nothing in it
+         * is clickable, so a scroller, dots or a chevron here would be an affordance the poster
+         * cannot honour — a stranger who tries to swipe a picture and gets nothing has learnt
+         * something false about the product. The sentence describes the real app; the poster does
+         * not impersonate it.
+         */}
+        <p className="mt-2 font-display text-xs font-semibold text-muted">
+          Week and month too — swipe on your phone.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Tall enough for four rows (`MAX_ROWS` in `landingDuel.ts`) from the first frame. A column grows from three rows to four as
+ * the duel plays; without the reserved height the card would grow with it and push the whole page
+ * down by one row, every loop.
+ */
+const CHORE_LIST = 'mt-3 flex min-h-[5.5rem] flex-col gap-1.5 text-xs'
 
 /**
  * One rung of the poster — the real `TugBar` **and the real `tugShares`**, so neither the rope nor
@@ -517,6 +591,11 @@ function MockPeriod({
   verdict?: string
 }) {
   const share = tugShares(mine, theirs)
+  // The dashboard's own feedback, driven the same way: a score pulses when it changes, and the
+  // bolt lurches when the lead changes hands. Neither fires on the first frame.
+  const minePulsing = useChangePulse(mine)
+  const theirsPulsing = useChangePulse(theirs)
+  const leadFlipped = useChangePulse(leadOf(mine, theirs))
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
@@ -524,11 +603,19 @@ function MockPeriod({
           {label}
         </span>
         <span className={`font-display font-bold ${verdict ? 'text-2xl' : 'text-base'}`}>
-          {mine} — {theirs}
+          <span className={`inline-block ${minePulsing ? 'value-pulse' : ''}`}>{mine}</span>
+          {' — '}
+          <span className={`inline-block ${theirsPulsing ? 'value-pulse' : ''}`}>{theirs}</span>
         </span>
       </div>
       <div className="mt-2">
-        <TugBar mine={share.mine} theirs={share.partner} barClassName={bar} boltClassName={bolt} />
+        <TugBar
+          mine={share.mine}
+          theirs={share.partner}
+          barClassName={bar}
+          boltClassName={bolt}
+          boltAnimating={leadFlipped}
+        />
       </div>
       {verdict && <p className="mt-2 font-display text-sm font-bold">{verdict}</p>}
     </div>
@@ -540,15 +627,24 @@ function MockChore({
   title,
   status,
   points,
+  arrived = false,
   mirrored = false,
 }: {
   title: string
   status: ActivityLogStatus
   points: number
+  /** Logged while the poster plays, so it slides in like a row arriving in a polled list. */
+  arrived?: boolean
   mirrored?: boolean
 }) {
   return (
-    <li className={`flex items-center gap-1.5 ${mirrored ? 'flex-row-reverse text-right' : ''}`}>
+    <li
+      className={[
+        'flex items-center gap-1.5',
+        mirrored ? 'flex-row-reverse text-right' : '',
+        arrived ? 'row-enter' : '',
+      ].join(' ')}
+    >
       <ChoreStatusDot status={status} />
       <ChoreTitle status={status} className="truncate font-display font-semibold">
         {title}
