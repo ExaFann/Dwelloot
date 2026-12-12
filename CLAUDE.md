@@ -7,7 +7,7 @@ Chore-gamification app for two flatmates.
 - `client/`: React 19 + Vite + Redux Toolkit / RTK Query + Tailwind v4
 - Deployed: client on Netlify; API on Azure App Service with Azure Postgres
 - Release: merging to `main` deploys. `.github/workflows/deploy-api.yml` deploys the API when `API/` changes;
-  Netlify builds the client once the site is linked to the repo.
+  Netlify builds the client from `main`.
 
 ## Source of truth
 

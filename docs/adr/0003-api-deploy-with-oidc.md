@@ -5,9 +5,9 @@ Date: 2026-12-12
 ## Context
 
 The repo had CI but no CD. The API was deployed by hand: `dotnet publish`, zip the output, then
-`az webapp deploy`. The client was deployed by hand too. On 2026-12-12 a release went half way: the
-API was new and the client was old. A manual step is easy to forget, so the API deploy should run by
-itself when `main` changes.
+`az webapp deploy`. The client was on Netlify, but Netlify was building an old branch, not `main`.
+On 2026-12-12 a release went half way: the API was new and the client was old. A manual step is easy
+to forget, so the API deploy should run by itself when `main` changes.
 
 The app is `dwelloot-api-exa` in the resource group `dwelloot-rg`: Azure App Service on Linux with
 .NET 10. It applies EF migrations on startup.
@@ -63,7 +63,7 @@ puts a password that never expires next to a public repo. The extra setup for OI
 ## Consequences
 
 - Merging to `main` is now the release for the API. Nobody has to remember a deploy command.
-- The client is released by Netlify when the site is linked to the repo. The two parts still deploy
+- The client is released by Netlify, which now builds `main`. The two parts still deploy
   separately, so for a few minutes one can be newer than the other. An API change that breaks the old
   client still needs care: release the API change in a way the old client can live with.
 - The deploy runs the tests again, so a release takes a few minutes longer. In return a failing test
