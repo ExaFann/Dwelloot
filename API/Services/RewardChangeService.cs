@@ -165,9 +165,7 @@ public class RewardChangeService(AppDbContext db) : IRewardChangeService
         }
 
         Decide(request, userId, RewardChangeStatus.Approved);
-        await db.SaveChangesAsync(ct);
-
-        return RewardChangeResult.Ok(Describe(request));
+        return await SaveDecisionAsync(request, ct);
     }
 
     public async Task<RewardChangeResult> RejectAsync(
@@ -193,7 +191,30 @@ public class RewardChangeService(AppDbContext db) : IRewardChangeService
         var request = found.Request!;
         request.RejectReason = cleanReason;
         Decide(request, userId, RewardChangeStatus.Rejected);
-        await db.SaveChangesAsync(ct);
+        return await SaveDecisionAsync(request, ct);
+    }
+
+    /// <summary>
+    /// Saves a decision, and reports <see cref="RewardChangeStatusCode.NotPending"/> if another
+    /// request decided the same change first.
+    /// </summary>
+    /// <remarks>
+    /// <c>Status</c> is a concurrency token, so the UPDATE only matches a row that is still Pending.
+    /// A double-tapped Approve, or the same change open in two tabs, makes the second save match
+    /// nothing. Without this catch that surfaced as a 500; it is the same situation as deciding a
+    /// change that was already decided, so it gets the same answer. On PostgreSQL the save is one
+    /// transaction, so the loser's edit to the reward is rolled back with it.
+    /// </remarks>
+    private async Task<RewardChangeResult> SaveDecisionAsync(RewardChangeRequest request, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return RewardChangeResult.Failed(RewardChangeStatusCode.NotPending);
+        }
 
         return RewardChangeResult.Ok(Describe(request));
     }
