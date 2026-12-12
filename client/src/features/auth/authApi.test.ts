@@ -30,7 +30,7 @@ function stubFetch(...responses: StubResponse[]) {
 
 const OK_LOGIN = {
   status: 200,
-  body: { token: 'jwt.signed.token', user: { id: 7, name: 'Alex' } },
+  body: { token: 'jwt.signed.token', refreshToken: 'refresh-1', user: { id: 7, name: 'Alex' } },
 }
 
 beforeEach(() => {
@@ -76,8 +76,9 @@ describe('the token reaches the wire', () => {
 
 describe('401 handling', () => {
   /**
-   * A 60-minute JWT with no refresh simply dies. The only correct response on an authenticated
-   * request is to clear the session, or the app keeps rendering as signed in while everything fails.
+   * A session with no refresh token (one saved before they existed) cannot be renewed. The only
+   * correct response is to clear it, or the app keeps rendering as signed in while everything
+   * fails. Renewal itself is covered in `api/sessionRenewal.test.ts`.
    */
   it('signs the user out when an authenticated request is rejected', async () => {
     stubFetch({ status: 401, body: { error: 'Authentication is required.', errors: null } })
@@ -142,9 +143,12 @@ describe('login', () => {
 
     expect(store.getState().auth).toEqual({
       token: 'jwt.signed.token',
+      refreshToken: 'refresh-1',
       user: { id: 7, name: 'Alex' },
     })
     expect(localStorage.getItem('dwelloot.session')).toContain('jwt.signed.token')
+    // The refresh token has to survive a reload too, or the session would end with the tab.
+    expect(localStorage.getItem('dwelloot.session')).toContain('refresh-1')
   })
 
   it('posts to the documented path', async () => {

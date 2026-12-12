@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { LandingPage } from './LandingPage'
 import { tugShares } from '../features/competition/standing'
@@ -41,6 +41,7 @@ const titles = (list: Element) =>
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('the landing page', () => {
@@ -351,10 +352,10 @@ describe('the landing page', () => {
     expect(screen.getByText(/isn’t a tie; it just doesn’t count/i)).toBeInTheDocument()
   })
 
-  it('closes with the project line and a link to the source', () => {
+  it('closes with a link to the source, and no longer calls itself a course project', () => {
     renderPage()
 
-    expect(screen.getByText(/an MSA 2026 Phase 2 project/i)).toBeInTheDocument()
+    expect(screen.queryByText(/MSA/)).not.toBeInTheDocument()
 
     const repo = screen.getByRole('link', { name: /source on github/i })
     expect(repo).toHaveAttribute('href', 'https://github.com/ExaFann/Dwelloot')
@@ -457,5 +458,186 @@ describe('the landing page', () => {
     const bands = document.querySelectorAll('section.band')
     expect(bands.length).toBeGreaterThanOrEqual(6)
     for (const band of bands) expect(band.className).toContain('band-in')
+  })
+})
+
+/**
+ * The hero card plays a scripted duel on a loop (owner's call). Every test above reads its first
+ * frame, which is the still poster the page always had. These read the frames after it.
+ *
+ * The script itself is checked as data in `landingDuel.test.ts`; what is pinned here is that the
+ * page keeps time, draws each frame with the app's own notation, and can be told to hold still.
+ */
+describe('the hero card plays a duel', () => {
+  // The page's own timings: the first frame holds, each event gets a beat, the last frame holds.
+  const OPENING_HOLD = 2600
+  const STEP = 1700
+  const CLOSING_HOLD = 3200
+  const EVENTS = 10
+
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+  const rope = () =>
+    [...heroCard().querySelectorAll('div')].find((el) => el.style.width.endsWith('%'))?.style.width
+  const columns = () => [...heroCard().querySelectorAll('ul')]
+
+  /**
+   * Renders the page on fake timers and returns `advance(n)`, which plays `n` frames.
+   *
+   * One `act` per frame, on purpose. Each frame's timer is set by an effect that runs after the
+   * frame before it has rendered, so jumping the clock across several frames in one go would fire
+   * the first timer and find nothing else scheduled.
+   */
+  function renderPlaying() {
+    vi.useFakeTimers()
+    const view = renderPage()
+    let frame = 0
+    const advance = (frames = 1) => {
+      for (let i = 0; i < frames; i++) {
+        wait(frame === 0 ? OPENING_HOLD : frame === EVENTS ? CLOSING_HOLD : STEP)
+        frame = frame === EVENTS ? 0 : frame + 1
+      }
+    }
+    return { ...view, advance }
+  }
+
+  it('holds the first frame, then lets the partner approve a chore', () => {
+    renderPlaying()
+
+    wait(OPENING_HOLD - 1)
+    expect(heroCard()).toHaveTextContent('25 — 15')
+
+    wait(1)
+    // Approved now, so the row carries its figure and the score has gone up by exactly that much.
+    expect(screen.getByText('Fed the cat').closest('li')).toHaveTextContent('5')
+    expect(statuses(columns()[0])[0]).toBe('bg-success')
+    expect(heroCard()).toHaveTextContent('30 — 15')
+    expect(screen.getByText('Alex is ahead by 15.')).toBeInTheDocument()
+    expect(screen.queryByText('Alex is ahead by 10.')).not.toBeInTheDocument()
+  })
+
+  it('moves the rope with the real tugShares on every frame, not only the first', () => {
+    const { advance } = renderPlaying()
+
+    advance()
+    expect(rope()).toBe(`${tugShares(30, 15).mine}%`)
+
+    // Blake's plants are approved, Blake logs the oven, and it is approved.
+    advance(3)
+    expect(heroCard()).toHaveTextContent('30 — 45')
+    expect(rope()).toBe(`${tugShares(30, 45).mine}%`)
+    expect(screen.getByText('Blake is ahead by 15.')).toBeInTheDocument()
+  })
+
+  /**
+   * A chore that has just been logged is pending: it shows no figure and moves no score. This is
+   * the rule the whole product rests on, so the poster must not break it while it plays.
+   */
+  it('brings a logged chore in at the top of its column, pending and unpaid', () => {
+    const { advance } = renderPlaying()
+
+    advance(3)
+
+    const [, right] = columns()
+    expect(titles(right)[0]).toBe('Cleaned oven')
+    expect(statuses(right)[0]).toBe('bg-warning')
+    const arrived = within(heroCard()).getByText('Cleaned oven').closest('li')!
+    expect(arrived).not.toHaveTextContent('25')
+    expect(heroCard()).toHaveTextContent('30 — 20')
+
+    // It slides in like a row arriving in a polled list; the rows that were there do not.
+    expect(arrived.className).toContain('row-enter')
+    expect(screen.getByText('Vacuumed').closest('li')!.className).not.toContain('row-enter')
+  })
+
+  it('never grows a column past four rows, and reserves that height from the start', () => {
+    const { advance } = renderPlaying()
+
+    for (const list of columns()) expect(list.className).toContain('min-h-[5.5rem]')
+
+    let fullest = 0
+    for (let frame = 0; frame <= EVENTS; frame++) {
+      for (const list of columns()) {
+        fullest = Math.max(fullest, list.querySelectorAll('li').length)
+      }
+      advance()
+    }
+    // Exactly four: the left column does fill up, and nothing ever goes past the limit.
+    expect(fullest).toBe(4)
+  })
+
+  it('goes back to the first frame and plays again', () => {
+    const { advance } = renderPlaying()
+
+    advance(EVENTS)
+    expect(heroCard()).toHaveTextContent('55 — 65')
+    expect(screen.getByText('Blake is ahead by 10.')).toBeInTheDocument()
+
+    advance()
+    expect(heroCard()).toHaveTextContent('25 — 15')
+    expect(titles(columns()[0])).toEqual(['Fed the cat', 'Cooked dinner', 'Bins out'])
+    expect(titles(columns()[1])).toEqual([
+      'Watered plants',
+      'Vacuumed',
+      'Made the bed',
+      'Washed up',
+    ])
+
+    advance()
+    expect(heroCard()).toHaveTextContent('30 — 15')
+  })
+
+  /**
+   * Going back to the start is not an event in the duel. If the board were not remounted, both
+   * scores would pulse and the bolt would lurch, as though someone had just lost 30 Points.
+   */
+  it('does not pulse the scores when the loop restarts', () => {
+    const { advance } = renderPlaying()
+
+    advance()
+    // A real change does pulse — otherwise the absence below would prove nothing.
+    expect(heroCard().querySelector('.value-pulse')).not.toBeNull()
+
+    advance(EVENTS)
+    expect(heroCard()).toHaveTextContent('25 — 15')
+    expect(heroCard().querySelector('.value-pulse')).toBeNull()
+    expect(heroCard().querySelector('.lead-flip')).toBeNull()
+  })
+
+  it('lurches the bolt when the lead changes hands, and only then', () => {
+    const { advance } = renderPlaying()
+
+    advance(3)
+    expect(heroCard().querySelector('.lead-flip')).toBeNull()
+
+    advance()
+    expect(screen.getByText('Blake is ahead by 15.')).toBeInTheDocument()
+    expect(heroCard().querySelector('.lead-flip')).not.toBeNull()
+  })
+
+  it('holds still for someone who asked for less motion', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: query.includes('prefers-reduced-motion') })),
+    )
+    renderPlaying()
+
+    wait(60_000)
+
+    expect(heroCard()).toHaveTextContent('25 — 15')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops its timer when the page goes away, and still makes no request', () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const { advance, unmount } = renderPlaying()
+
+    advance(EVENTS + 2)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    // The loop's next frame is waiting (and a pulse may still be clearing).
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

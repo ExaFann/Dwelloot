@@ -32,6 +32,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<CompetitionClaim> CompetitionClaims => Set<CompetitionClaim>();
 
+    /// <summary>Sessions that can be renewed without the password.</summary>
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

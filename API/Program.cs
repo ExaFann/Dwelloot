@@ -95,6 +95,7 @@ if (Encoding.UTF8.GetByteCount(jwtOptions.Key) < JwtOptions.MinimumKeyBytes)
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
+builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
 // AddIdentityCore, not AddIdentity, and no AddRoles: the app has no RBAC, and AppDbContext is an
 // IdentityUserContext with no role stores (see log 003). AddDefaultTokenProviders is skipped

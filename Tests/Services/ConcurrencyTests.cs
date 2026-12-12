@@ -123,4 +123,47 @@ public class ConcurrencyTests
             await verify.Users.Where(u => u.Id == alexId || u.Id == samId).ToListAsync(),
             u => Assert.Null(u.HouseholdId));
     }
+
+    [Fact]
+    public async Task A_store_change_decided_between_the_read_and_the_write_yields_NotPending()
+    {
+        // The same change open in two tabs: approve in one, reject in the other. Status is a
+        // concurrency token on reward_change_requests too, and this catch was missing - the second
+        // request used to surface as a 500.
+        var name = TestDbContextFactory.NewDatabaseName();
+        int requestId, samId;
+
+        using (var setup = TestDbContextFactory.Create(name))
+        {
+            var alex = await AddUserAsync(setup, "alex@example.com");
+            var sam = await AddUserAsync(setup, "sam@example.com");
+            var created = await HouseholdsFor(setup).CreateAsync(alex.Id, "Our place");
+            await HouseholdsFor(setup).JoinAsync(sam.Id, created.Household!.InviteCode);
+
+            var proposed = await new RewardService(setup).CreateAsync(
+                alex.Id, new API.Dtos.Rewards.CreateRewardRequest("Breakfast in bed", 30));
+            requestId = proposed.ChangeRequestId!.Value;
+            samId = sam.Id;
+        }
+
+        // Two independent contexts, both holding the request as Pending.
+        using var first = TestDbContextFactory.Create(name);
+        using var second = TestDbContextFactory.Create(name);
+        await first.RewardChangeRequests.SingleAsync(r => r.Id == requestId);
+        await second.RewardChangeRequests.SingleAsync(r => r.Id == requestId);
+
+        var winner = await new RewardChangeService(first).ApproveAsync(samId, requestId);
+        var loser = await new RewardChangeService(second).RejectAsync(samId, requestId, "Changed my mind");
+
+        Assert.Equal(RewardChangeStatusCode.Ok, winner.Status);
+        Assert.Equal(RewardChangeStatusCode.NotPending, loser.Status);
+        Assert.Null(loser.Request);
+
+        // The winner's decision stands, and the loser wrote nothing.
+        using var verify = TestDbContextFactory.Create(name);
+        var stored = await verify.RewardChangeRequests.SingleAsync(r => r.Id == requestId);
+        Assert.Equal(RewardChangeStatus.Approved, stored.Status);
+        Assert.Null(stored.RejectReason);
+        Assert.Single(await verify.Rewards.Where(r => r.Title == "Breakfast in bed").ToListAsync());
+    }
 }

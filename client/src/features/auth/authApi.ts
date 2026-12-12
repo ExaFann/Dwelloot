@@ -1,4 +1,5 @@
 import { baseApi } from '../../api/baseApi'
+import { API_BASE_URL } from '../../api/config'
 import { signedIn, type AuthUser } from './authSlice'
 
 /**
@@ -11,7 +12,8 @@ export type RegisterRequest = { name: string; email: string; password: string }
 export type RegisterResponse = { id: number; name: string; email: string }
 
 export type LoginRequest = { email: string; password: string }
-export type LoginResponse = { token: string; user: AuthUser }
+/** `refreshToken` renews the session when the 15-minute `token` expires — see `baseApi`. */
+export type LoginResponse = { token: string; refreshToken: string; user: AuthUser }
 
 /** `householdId: null` is what routes a user to the pairing screen — [43]/[44] act on it. */
 export type MeResponse = {
@@ -52,7 +54,9 @@ export const authApi = baseApi.injectEndpoints({
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
-          dispatch(signedIn({ token: data.token, user: data.user }))
+          dispatch(
+            signedIn({ token: data.token, refreshToken: data.refreshToken, user: data.user }),
+          )
         } catch {
           return
         }
@@ -85,3 +89,23 @@ export const authApi = baseApi.injectEndpoints({
 })
 
 export const { useRegisterMutation, useLoginMutation, useMeQuery, useSetAvatarMutation } = authApi
+
+/**
+ * Tells the server to forget this session, so its refresh token stops working.
+ *
+ * **A plain `fetch`, not an RTK Query mutation** — the one request in the app that is. Signing out
+ * resets the query cache in the same tick, and that reset aborts every request RTK Query has in
+ * flight, this one included. `keepalive` lets it finish even if the tab closes straight after.
+ *
+ * Fire-and-forget: signing out must work offline and must not wait for a sleeping API. If the call
+ * never arrives, the token is still unusable from this device (it is deleted locally) and expires on
+ * its own.
+ */
+export function revokeSession(refreshToken: string): void {
+  void fetch(`${API_BASE_URL}/api/auth/logout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+    keepalive: true,
+  }).catch(() => undefined)
+}

@@ -21,7 +21,8 @@
  *   `webSocketsEnabled` set, and the failure mode without it is a silent fall back to long-polling.
  * - **Auth has to move.** A WebSocket handshake carries no `Authorization` header, so the JWT goes
  *   in the query string via SignalR's `accessTokenFactory` — which puts a bearer token in server
- *   access logs, and this project has no refresh token to rotate ([12]).
+ *   access logs. (When this was written there was no refresh token; there is now, and the access
+ *   token lives 15 minutes, so this cost is smaller than it was.)
  * - **CORS is a separate allow-list for the WS origin**, and [35] deliberately ships with none.
  * - **A client dependency**, against a project that has held **0 vulnerabilities** since [34], plus
  *   reconnect, backoff, and a fallback path that has to be tested precisely because it is the one

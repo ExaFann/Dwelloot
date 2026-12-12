@@ -73,6 +73,9 @@ function stubMe(response: { status: number; body: unknown } | 'never') {
     if (path.startsWith('/api/households/')) {
       return empty({ id: 10, name: 'House', inviteCode: 'X', members: [{ id: 7, name: 'Alex' }] })
     }
+    // A plain list, not a page. Answered with the page shape below, the Notices tab crashed on
+    // `items.map`, and "/notices renders Notices" passed only when it ran before the crash.
+    if (path === '/api/reward-changes') return empty([])
     return empty({ items: [], total: 0 })
   })
 
