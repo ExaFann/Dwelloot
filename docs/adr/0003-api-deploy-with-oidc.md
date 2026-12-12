@@ -32,8 +32,10 @@ setting was read on 2026-12-12 (`basicPublishingCredentialsPolicies/scm`, `allow
    a short login.
    - No password is stored anywhere. The three GitHub secrets hold IDs only.
    - Azure refuses the token from any other repository or branch.
-   - Setup is longer: an app registration, a role and a federated credential, once.
+   - Setup is longer: an identity, a role and a federated credential, once.
    - Microsoft's guide recommends this way.
+   - The identity can be an app registration or a user-assigned managed identity. The workflow is
+     the same for both.
 3. **A service principal with a client secret.** Like option 2, but with a stored password that
    expires and must be renewed. It has the cost of both other options.
 4. **Let the Azure portal write the workflow** (Deployment Center). It creates the identity and the
@@ -51,6 +53,11 @@ Option 2: OIDC.
   200 in about five minutes, the job fails.
 - Both Azure actions are official Microsoft actions. They are pinned to a commit, and Dependabot
   keeps the pins up to date.
+- The identity is a **user-assigned managed identity**, `dwelloot-github-deploy`, in the resource
+  group `dwelloot-rg`. The subscription sits in a university directory that does not let its users
+  create app registrations (`az ad app create` answered "Insufficient privileges" on 2026-12-12). A
+  managed identity is an Azure resource in the owner's own resource group, so it needs no directory
+  permission.
 - The identity gets the role **Website Contributor** on this one app, and nothing else. This is the
   role Microsoft's guide uses.
 - The federated credential trusts one subject: `repo:ExaFann/Dwelloot:ref:refs/heads/main`. A run
@@ -72,37 +79,40 @@ puts a password that never expires next to a public repo. The extra setup for OI
   app is then down until someone fixes it. There is no automatic rollback.
 - `/health` proves that the app is up and can reach the database. It does not prove that the new
   code is the one answering, because the endpoint returns no version.
-- The workflow does nothing until the one-time setup below is done. Until then the sign-in step
-  fails and nothing is deployed.
+- The identity lives in `dwelloot-rg`. Deleting the resource group deletes it, and the deploy then
+  fails at the sign-in step.
 - The manual `az webapp deploy` still works as a fallback.
 
 ### One-time setup
 
-The owner does this once, in PowerShell, signed in with `az login` and `gh auth login`. The commands
-follow Microsoft's guide,
-[Deploy to App Service by using GitHub Actions](https://learn.microsoft.com/en-us/azure/app-service/deploy-github-actions).
+This was done on 2026-12-12. It is written down so it can be done again, for example in a new
+subscription. Run it in PowerShell, signed in with `az login` and `gh auth login`. Azure asks for a
+fresh sign-in with MFA before it creates the identity.
 
 ```powershell
-# 1. Create the identity. $appId is the client ID.
-$appId = az ad app create --display-name dwelloot-github-deploy --query appId -o tsv
-$spId = az ad sp create --id $appId --query id -o tsv
+# 1. Create the identity in the app's resource group.
+az provider register --namespace Microsoft.ManagedIdentity --wait
+az identity create --name dwelloot-github-deploy --resource-group dwelloot-rg --location australiaeast
+$principalId = az identity show --name dwelloot-github-deploy --resource-group dwelloot-rg --query principalId -o tsv
+$clientId = az identity show --name dwelloot-github-deploy --resource-group dwelloot-rg --query clientId -o tsv
 
 # 2. Let it deploy to this one app.
 $scope = az webapp show --resource-group dwelloot-rg --name dwelloot-api-exa --query id -o tsv
-az role assignment create --role "Website Contributor" --assignee-object-id $spId --assignee-principal-type ServicePrincipal --scope $scope
+az role assignment create --role "Website Contributor" --assignee-object-id $principalId --assignee-principal-type ServicePrincipal --scope $scope
 
 # 3. Trust the main branch of this repository.
-'{"name":"github-main","issuer":"https://token.actions.githubusercontent.com","subject":"repo:ExaFann/Dwelloot:ref:refs/heads/main","audiences":["api://AzureADTokenExchange"]}' | Set-Content credential.json
-az ad app federated-credential create --id $appId --parameters credential.json
-Remove-Item credential.json
+az identity federated-credential create --name github-main --identity-name dwelloot-github-deploy --resource-group dwelloot-rg --issuer "https://token.actions.githubusercontent.com" --subject "repo:ExaFann/Dwelloot:ref:refs/heads/main" --audiences "api://AzureADTokenExchange"
 
 # 4. Save the three IDs as repository secrets.
-gh secret set AZURE_CLIENT_ID --repo ExaFann/Dwelloot --body $appId
+gh secret set AZURE_CLIENT_ID --repo ExaFann/Dwelloot --body $clientId
 gh secret set AZURE_TENANT_ID --repo ExaFann/Dwelloot --body (az account show --query tenantId -o tsv)
 gh secret set AZURE_SUBSCRIPTION_ID --repo ExaFann/Dwelloot --body (az account show --query id -o tsv)
 ```
 
-Then start the first deploy by hand: `gh workflow run deploy-api.yml --ref main`.
+Then start a deploy by hand: `gh workflow run deploy-api.yml --ref main`.
 
 If the sign-in fails, the `azure/login` log prints the subject it sent. It must be the same text as
 the subject in step 3.
+
+In Git Bash, set `MSYS_NO_PATHCONV=1` first. Without it the shell turns the `--scope` value, which
+starts with `/subscriptions/`, into a Windows file path, and Azure answers "MissingSubscription".
