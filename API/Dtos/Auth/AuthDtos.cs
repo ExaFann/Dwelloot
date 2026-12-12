@@ -30,8 +30,19 @@ public record LoginRequest(
 /// <summary>Shape of <c>POST /api/auth/register</c>'s 201 response.</summary>
 public record RegisteredUserResponse(int Id, string Name, string Email);
 
-/// <summary>Shape of <c>POST /api/auth/login</c>'s 200 response.</summary>
-public record AuthResponse(string Token, AuthenticatedUser User);
+/// <summary>
+/// Shape of the 200 response from <c>POST /api/auth/login</c> and <c>POST /api/auth/refresh</c>.
+/// </summary>
+/// <remarks>
+/// <c>Token</c> is the short-lived JWT sent on every request. <c>RefreshToken</c> is sent only to
+/// <c>/refresh</c> and <c>/logout</c>, and is replaced each time it is used.
+/// </remarks>
+public record AuthResponse(string Token, string RefreshToken, AuthenticatedUser User);
+
+/// <summary>Body of <c>POST /api/auth/refresh</c> and <c>POST /api/auth/logout</c>.</summary>
+public record RefreshTokenRequest(
+    [Required, StringLength(200)]
+    string RefreshToken);
 
 public record AuthenticatedUser(int Id, string Name);
 

@@ -21,5 +21,15 @@ public class JwtOptions
 
     public string Key { get; set; } = string.Empty;
 
-    public int ExpiryMinutes { get; set; } = 60;
+    /// <summary>
+    /// Lifetime of the access token. Short, because an issued JWT cannot be taken back: signing out
+    /// only stops it being renewed, so this is how long a signed-out token keeps working.
+    /// </summary>
+    public int ExpiryMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// Lifetime of a refresh token. Each use issues a new one with a fresh lifetime, so a user is
+    /// asked for the password again only after this long away from the app.
+    /// </summary>
+    public int RefreshTokenDays { get; set; } = 30;
 }

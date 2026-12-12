@@ -11,7 +11,8 @@ import { signedIn, signedOut } from '../features/auth/authSlice'
  * logging in, then watched it heal itself. It was a **cached error being replayed**, not a real
  * failure:
  *
- * 1. A 60-minute JWT expires while the tab is open. The next poll 401s.
+ * 1. The JWT expires while the tab is open. The next poll 401s. (At the time there was no refresh
+ *    token; today this path runs only when the refresh token is refused too.)
  * 2. `baseApi` dispatches `signedOut()` — but nothing clears the cache, so every query that 401'd
  *    keeps its error entry, keyed by endpoint and argument.
  * 3. The user logs in again. `AuthGate` renders the dashboard, whose queries find those entries

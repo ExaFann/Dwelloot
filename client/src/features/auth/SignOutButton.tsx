@@ -1,6 +1,7 @@
-import { useAppDispatch } from '../../app/hooks'
+import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { baseApi } from '../../api/baseApi'
-import { signedOut } from './authSlice'
+import { revokeSession } from './authApi'
+import { selectRefreshToken, signedOut } from './authSlice'
 import { Button } from '../../components/ui/Button'
 
 /**
@@ -13,11 +14,15 @@ import { Button } from '../../components/ui/Button'
  * `resetApiState` is not optional. RTK Query's cache is keyed by endpoint and argument, not by user,
  * so without it the next person to sign in on this device would briefly see the previous user's
  * `/api/auth/me` — name, Coins, streak — until each query refetched.
+ *
+ * The server is told as well, so the refresh token is dead there and not only deleted here.
  */
 export function SignOutButton() {
   const dispatch = useAppDispatch()
+  const refreshToken = useAppSelector(selectRefreshToken)
 
   function handleSignOut() {
+    if (refreshToken) revokeSession(refreshToken)
     dispatch(signedOut())
     dispatch(baseApi.util.resetApiState())
   }

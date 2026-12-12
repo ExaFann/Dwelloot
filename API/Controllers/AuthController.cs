@@ -15,7 +15,8 @@ namespace API.Controllers;
 public class AuthController(
     UserManager<User> userManager,
     SignInManager<User> signInManager,
-    ITokenService tokenService) : ControllerBase
+    ITokenService tokenService,
+    IRefreshTokenService refreshTokens) : ControllerBase
 {
     /// <summary>Generic on purpose — see <see cref="Login"/>.</summary>
     private const string InvalidCredentials = "Invalid email or password.";
@@ -52,7 +53,7 @@ public class AuthController(
     }
 
     [HttpPost("login")]
-    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
+    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken ct)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
 
@@ -79,7 +80,53 @@ public class AuthController(
 
         return Ok(new AuthResponse(
             tokenService.CreateToken(user),
+            await refreshTokens.IssueAsync(user.Id, DateTime.UtcNow, ct),
             new AuthenticatedUser(user.Id, user.Name)));
+    }
+
+    /// <summary>
+    /// Trades a refresh token for a new access token and the next refresh token.
+    /// </summary>
+    /// <remarks>
+    /// Anonymous on purpose: the caller's access token has usually just expired, which is why it is
+    /// here. The refresh token in the body is the credential.
+    /// <para>
+    /// One message for every failure. Saying whether a token was unknown, expired or already used
+    /// would tell someone holding a stolen copy what state it is in.
+    /// </para>
+    /// </remarks>
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<ActionResult<AuthResponse>> Refresh(RefreshTokenRequest request, CancellationToken ct)
+    {
+        var result = await refreshTokens.RotateAsync(request.RefreshToken, DateTime.UtcNow, ct);
+
+        if (result.Status != RefreshStatus.Ok)
+        {
+            return this.Failure(StatusCodes.Status401Unauthorized, "Your session has ended. Log in again.");
+        }
+
+        var user = result.User!;
+        return Ok(new AuthResponse(
+            tokenService.CreateToken(user),
+            result.RefreshToken!,
+            new AuthenticatedUser(user.Id, user.Name)));
+    }
+
+    /// <summary>
+    /// Ends the session this refresh token belongs to.
+    /// </summary>
+    /// <remarks>
+    /// Always 204, including for a token that is unknown or already gone: signing out twice is not an
+    /// error, and the answer must not reveal whether a token existed. The access token already issued
+    /// keeps working until it expires, which is why its lifetime is short.
+    /// </remarks>
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(RefreshTokenRequest request, CancellationToken ct)
+    {
+        await refreshTokens.RevokeAsync(request.RefreshToken, ct);
+        return NoContent();
     }
 
     [Authorize]
