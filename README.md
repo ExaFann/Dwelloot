@@ -313,6 +313,25 @@ Mutation testing answers a different question: would the tests catch a bug? It o
 changed files, because a full run takes hours. The steps are in
 [`.claude/skills/mutation-check/SKILL.md`](.claude/skills/mutation-check/SKILL.md).
 
+## Releases
+
+Merging a pull request into `main` is the release. There is no deploy command to remember.
+
+| Part   | What deploys it                                                      | When                        |
+| ------ | -------------------------------------------------------------------- | --------------------------- |
+| API    | GitHub Actions, [`deploy-api.yml`](.github/workflows/deploy-api.yml) | `main` changes under `API/` |
+| Client | Netlify, once the site is linked to this repo                        | `main` changes              |
+
+- **API.** The workflow runs the tests, publishes the API and deploys it to Azure App Service. Then
+  it calls `/health` and fails if the answer is not 200. It signs in to Azure with OIDC, so the repo
+  holds no Azure password. The reasons, and the one-time setup, are in
+  [`docs/adr/0003`](docs/adr/0003-api-deploy-with-oidc.md).
+- **Client.** [`netlify.toml`](netlify.toml) already holds the build settings. The Netlify site
+  needs one build variable: `VITE_API_BASE_URL` set to `https://dwelloot-api-exa.azurewebsites.net`.
+  Without it the build only warns, and the deployed app does not load.
+
+The two parts deploy separately. For a few minutes after a merge, one can be newer than the other.
+
 ## Project layout
 
 ```
