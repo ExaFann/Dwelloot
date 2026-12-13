@@ -14,8 +14,8 @@
     "prepare": "cd .. && husky client/.husky"
   },
   "dependencies": {
-    "@fontsource/chakra-petch": "^5.3.0",
-    "@fontsource/space-grotesk": "^5.3.0",
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@reduxjs/toolkit": "^2.16.0",
     "@tailwindcss/vite": "^4.3.5",
     "react": "^19.3.1",
@@ -42,7 +42,7 @@
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.74.0",
