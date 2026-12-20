@@ -9,9 +9,9 @@
 
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!--
       Security pin. The code does not use this package directly. It arrives through
       JwtBearer -> Microsoft.IdentityModel.Tokens, which asks for 10.0.2, a version with a
@@ -28,7 +28,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-    <PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
+    <PackageReference Include="Scalar.AspNetCore" Version="3.5.0" />
   </ItemGroup>
 
 </Project>
